@@ -1,0 +1,151 @@
+package services
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"github.com/psychof/NotesServices/internal/domain/models"
+	jwt "sso/internal/lib/JWT"
+	"sso/internal/lib/logger/sl"
+	"sso/internal/lib/token"
+	"sso/internal/storage"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+type Auth struct {
+	log          *slog.Logger
+	UserSaver    UserSaver
+	UserProvider UserProvider
+	AppProvider  AppProvider
+	TokenSaver   TokenSaver
+	tokenTTL     time.Duration
+}
+
+type UserSaver interface {
+	SaveUser(ctx context.Context, email string, login string, userName string, passHash []byte) (uid int64, err error)
+}
+
+type UserProvider interface {
+	User(ctx context.Context, email string) (models.User, error)
+}
+
+type AppProvider interface {
+	App(ctx context.Context, appID int) (models.App, error)
+}
+
+type TokenSaver interface {
+	SaveSession(ctx context.Context, userId int64, token_hash string) error
+}
+
+var (
+	ErrInvalidCredentials = errors.New("Invalid credentinals")
+)
+
+// New Вщзврощает новыое определение Autch service
+func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppProvider AppProvider, tokenTTL time.Duration) *Auth {
+	return &Auth{
+		log:          log,
+		UserSaver:    UserSaver,
+		UserProvider: UserProvider,
+		AppProvider:  AppProvider,
+		tokenTTL:     tokenTTL,
+	}
+}
+
+/*
+RegisterNewUser Регистрирует нового пользователя генерирует для него пароль
+если произошла ошибка при генирации пароля возврощает ошибку
+если нет сохроняет его даные в баззу данных
+*/
+func (a *Auth) RegisterNewUser(ctx context.Context, user_email string, user_login string, userName string, user_password string) (int64, error) {
+
+	const op = "Register.Autch"
+
+	log := a.log.With(slog.String("op", op), slog.String("email", user_email))
+
+	log.Info("Register new user")
+
+	passHash, err := bcrypt.GenerateFromPassword([]byte(user_password), bcrypt.DefaultCost)
+
+	if err != nil {
+		log.Error("Failed to generate passwordHash:", sl.Err(err))
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+
+	_, err = a.UserProvider.User(ctx, user_email)
+
+	id, err := a.UserSaver.SaveUser(ctx, user_email, user_login, userName, passHash)
+
+	if err != nil {
+		log.Error("Failed to save user", sl.Err(err))
+		return 0, fmt.Errorf("%s:%w", op, err)
+	}
+
+	return id, nil
+}
+
+func (a *Auth) LoginUser(ctx context.Context, email string, password string, app_id int64) (string, string, error) {
+
+	const op = "Login.autch"
+
+	log := a.log.With(slog.String("op", op), slog.String("Login", email))
+	log.Info("Login new user")
+
+	user, err := a.UserProvider.User(ctx, email)
+
+	if err != nil {
+		if errors.Is(err, storage.ErrUserNotFound) {
+			a.log.Warn("User not found", sl.Err(err))
+			return "", "", fmt.Errorf("%s:%w", op, ErrInvalidCredentials)
+		}
+
+		a.log.Error("Failde to get user", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
+
+	if err != nil {
+		a.log.Info("InvalidCredentials", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, ErrInvalidCredentials)
+	}
+
+	app, err := a.AppProvider.App(ctx, int(app_id))
+
+	if err != nil {
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	log.Info("user logged is seccesful")
+
+	acces_token, err := jwt.NewAccesToken(user, app, a.tokenTTL)
+
+	if err != nil {
+		a.log.Error("Failed to generate token", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	//Тут ошиьбка доступа к памяти
+
+	token, err := token.RefreshToken()
+
+	if err != nil {
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+	h := sha256.Sum256([]byte(token))
+
+    var arr []byte
+
+	copy(arr[:],h[:32])
+
+	hash := hex.EncodeToString(arr)
+
+	a.TokenSaver.SaveSession(ctx, int64(user.ID), hash)
+
+	return acces_token, "token", nil
+}

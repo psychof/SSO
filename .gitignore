@@ -1,0 +1,5 @@
+.pem
+.env
+local.yaml
+.git
+TaskFile.yaml
