@@ -2,9 +2,9 @@ package internal
 
 import (
 	"log/slog"
-	grpcapp "sso/internal/app/grpc"
-	"sso/internal/services"
-	"sso/internal/storage/sqlite"
+	grpcapp "github.com/psychof/SSO/internal/app/grpc"
+	"github.com/psychof/SSO/internal/services"
+	"github.com/psychof/SSO/internal/storage/sqlite"
 	"time"
 
 )

@@ -4,10 +4,11 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	internal "sso/internal/app"
-	"sso/internal/config"
 	"syscall"
 	"time"
+
+	internal "github.com/psychof/SSO/internal/app"
+	"github.com/psychof/SSO/internal/config"
 
 	"gitlab.com/greyxor/slogor"
 )
@@ -19,7 +20,7 @@ const (
 )
 
 func main() {
-	cfg := config.MustLoad() 
+	cfg := config.MustLoad()
 
 	log := setupLoger(envLocal)
 

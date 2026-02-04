@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	authgrpc "sso/internal/grpc/autch"
+	authgrpc "github.com/psychof/SSO/internal/grpc/autch"
 
 	"google.golang.org/grpc"
 )

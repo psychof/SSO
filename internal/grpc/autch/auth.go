@@ -3,8 +3,8 @@ package authgrpc
 import (
 	"context"
 	"errors"
-	"sso/internal/services"
-	"sso/internal/storage"
+	"github.com/psychof/SSO/internal/services"
+	"github.com/psychof/SSO/internal/storage"
 
 	ssov1 "github.com/psychof/protos/gen/go/sso"
 	"google.golang.org/grpc"

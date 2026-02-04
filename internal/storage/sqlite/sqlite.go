@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"sso/internal/domain/models"
-	"sso/internal/storage"
+	"github.com/psychof/SSO/internal/domain/models"
+	"github.com/psychof/SSO/internal/storage"
 
 	"github.com/mattn/go-sqlite3"
 )

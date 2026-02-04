@@ -2,7 +2,7 @@ package tests
 
 import (
 	"fmt"
-	"sso/tests/suite"
+	"github.com/psychof/SSO/tests/suite"
 	"testing"
 	"time"
 

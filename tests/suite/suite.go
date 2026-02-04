@@ -3,7 +3,7 @@ package suite
 import (
 	"context"
 	"net"
-	"sso/internal/config"
+	"github.com/psychof/SSO/internal/config"
 	"strconv"
 	"testing"
 
