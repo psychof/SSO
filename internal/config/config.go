@@ -10,10 +10,11 @@ import (
 
 // Структура кофига
 type Config struct {
-	Env          string        `yaml:"env" env-default:"local"`
-	StoragePatch string        `yaml:"sorege_patch" env-required:"true"`
-	GRPC         GrpcConfig    `yaml:"grpc"`
-	TokenTTL     time.Duration `yaml:"token_ttl"`
+	Env              string        `yaml:"env" env-default:"local"`
+	StoragePatch     string        `yaml:"sorege_patch" env-required:"true"`
+	GRPC             GrpcConfig    `yaml:"grpc"`
+	AccesToken_Ttl   time.Duration `yaml:"accesTokenTtl"`
+	RefreshToken_ttl time.Duration `yaml:"refreshTokenTtl"`
 }
 
 // Структура для запуска сервера
@@ -42,7 +43,7 @@ func MustLoadByPatch(configPath string) *Config {
 	var cfg Config
 
 	if err := cleanenv.ReadConfig(configPath, &cfg); err != nil {
-		panic("failed to read config:" + configPath)
+		panic("failed to read config:\t" + err.Error())
 	}
 	return &cfg
 }

@@ -26,7 +26,7 @@ func main() {
 
 	log.Info("Starting app", slog.Any("Config", cfg))
 
-	appication := internal.New(log, cfg.GRPC.Port, cfg.TokenTTL, cfg.StoragePatch)
+	appication := internal.New(log, cfg.GRPC.Port, cfg.AccesToken_Ttl, cfg.RefreshToken_ttl, cfg.StoragePatch)
 
 	go appication.GRPCrv.MustRun()
 

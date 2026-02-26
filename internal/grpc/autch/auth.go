@@ -3,6 +3,8 @@ package authgrpc
 import (
 	"context"
 	"errors"
+	"fmt"
+
 	"github.com/psychof/SSO/internal/services"
 	"github.com/psychof/SSO/internal/storage"
 
@@ -24,6 +26,7 @@ type serverApi struct {
 type Auth interface {
 	LoginUser(ctx context.Context, email string, password string, app_id int64) (string, string, error)
 	RegisterNewUser(ctx context.Context, user_email string, user_login string, user_name string, user_password string) (int64, error)
+	RefreshTokens(ctx context.Context, refresh_token string, userId int64) (string, string, error)
 }
 
 // Регистрация обработчика для сервера
@@ -67,12 +70,20 @@ func (s *serverApi) Register(ctx context.Context, req *ssov1.RegisterRequest) (*
 	return &ssov1.RegisterResponse{UserId: int64(userID)}, nil
 }
 
-// func (s *serverApi) RefreshToken(ctx context.Context, req *ssov1.RefreshTokenRequest) (ssov1.RefreshTokenResponse,error) {
+func (s *serverApi) RefreshToken(ctx context.Context, req *ssov1.RefreshTokenRequest) (*ssov1.RefreshTokenResponse, error) {
 
-// 	return
-// }
+	accesToken, refreshToken, err := s.auth.RefreshTokens(ctx, req.RefreshToken, req.UserId)
 
-//refresh token
+	if err != nil {
+		if errors.Is(err, storage.ErrorTokenExpired) {
+			// logOu()
+			return nil, fmt.Errorf("TOKEN_EXPIRED")
+		}
+		return nil, fmt.Errorf("INVALID_REFRESH_SESSION")
+	}
+
+	return &ssov1.RefreshTokenResponse{RefreshToken: refreshToken, AccesToken: accesToken}, nil
+}
 
 //log out
 

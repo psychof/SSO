@@ -96,7 +96,7 @@ func (s *Storage) App(ctx context.Context, appID int) (models.App, error) {
 	return App, nil
 }
 
-func (s *Storage) SaveSession(ctx context.Context, userId int64, token_hash string) error {
+func (s *Storage) SaveSession(ctx context.Context, userId int, token string) error {
 
 	const op = "Storage.sqlite.SaveSession"
 
@@ -106,12 +106,37 @@ func (s *Storage) SaveSession(ctx context.Context, userId int64, token_hash stri
 		return fmt.Errorf("%s:%w", op, err)
 	}
 
-	_, err = stmt.ExecContext(ctx, userId, token_hash)
+	_, err = stmt.ExecContext(ctx, userId, token)
 
 	if err != nil {
 		return fmt.Errorf("%s:%w", op, err)
 	}
 
 	return nil
+
+}
+
+func (s *Storage) CheckSesion(ctx context.Context, token string, userId int64) (models.Session, error) {
+
+	//добавить больше данных для проверки и сделать нормальну проверку
+
+	var ss models.Session
+
+	const op = "Storage.sqlite.CheckSesion"
+
+	stmt, err := s.db.Prepare("DELETE FROM refresh_token_sessions WHERE token_hash = ? AND user_id = ? RETURNING user_id, token_hash, created_at, expires_at") //TODO
+
+	if err != nil {
+		return models.Session{}, fmt.Errorf("%s:%w", op, err)
+	}
+	row := stmt.QueryRowContext(ctx, token, userId)
+
+	err = row.Scan(&ss.UserId, &ss.Refresh_Token, &ss.Created_at, &ss.Eexpires_at)
+
+	if err != nil {
+		return models.Session{}, fmt.Errorf("%s:%w", op, err)
+	}
+
+	return ss, nil
 
 }

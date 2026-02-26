@@ -8,7 +8,7 @@ require (
 	github.com/golang-migrate/migrate/v4 v4.19.1
 	github.com/ilyakaznacheev/cleanenv v1.5.0
 	github.com/mattn/go-sqlite3 v1.14.33
-	github.com/psychof/protos v0.0.0-20260201141433-0a72137e281c
+	github.com/psychof/protos v0.0.0-20260222144449-12be9ba1a8ef
 	github.com/spf13/viper v1.21.0
 	github.com/stretchr/testify v1.11.1
 	gitlab.com/greyxor/slogor v1.6.6

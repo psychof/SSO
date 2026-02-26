@@ -2,9 +2,10 @@ package tests
 
 import (
 	"fmt"
-	"github.com/psychof/SSO/tests/suite"
 	"testing"
 	"time"
+
+	"github.com/psychof/SSO/tests/suite"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/golang-jwt/jwt/v5"

@@ -2,28 +2,28 @@ package services
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
+
 	"github.com/psychof/SSO/internal/domain/models"
 	jwt "github.com/psychof/SSO/internal/lib/JWT"
 	"github.com/psychof/SSO/internal/lib/logger/sl"
-	"github.com/psychof/SSO/internal/lib/token"
+
 	"github.com/psychof/SSO/internal/storage"
-	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
 type Auth struct {
-	log          *slog.Logger
-	UserSaver    UserSaver
-	UserProvider UserProvider
-	AppProvider  AppProvider
-	TokenSaver   TokenSaver
-	tokenTTL     time.Duration
+	log              *slog.Logger
+	UserSaver        UserSaver
+	UserProvider     UserProvider
+	AppProvider      AppProvider
+	TokenSaver       TokenSaver
+	AccesToken_Ttl   time.Duration
+	RefreshToken_ttl time.Duration
 }
 
 type UserSaver interface {
@@ -32,6 +32,7 @@ type UserSaver interface {
 
 type UserProvider interface {
 	User(ctx context.Context, email string) (models.User, error)
+	CheckSesion(ctx context.Context, refreshToken string, userId int64) (models.Session, error)
 }
 
 type AppProvider interface {
@@ -39,7 +40,7 @@ type AppProvider interface {
 }
 
 type TokenSaver interface {
-	SaveSession(ctx context.Context, userId int64, token_hash string) error
+	SaveSession(ctx context.Context, userId int, token_hash string) error
 }
 
 var (
@@ -47,19 +48,21 @@ var (
 )
 
 // New Вщзврощает новыое определение Autch service
-func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppProvider AppProvider, tokenTTL time.Duration) *Auth {
+func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppProvider AppProvider, TokenSaver TokenSaver, AccesToken_Ttl time.Duration, RefreshToken_ttl time.Duration) *Auth {
 	return &Auth{
-		log:          log,
-		UserSaver:    UserSaver,
-		UserProvider: UserProvider,
-		AppProvider:  AppProvider,
-		tokenTTL:     tokenTTL,
+		log:              log,
+		UserSaver:        UserSaver,
+		UserProvider:     UserProvider,
+		AppProvider:      AppProvider,
+		TokenSaver:       TokenSaver,
+		AccesToken_Ttl:   AccesToken_Ttl,
+		RefreshToken_ttl: RefreshToken_ttl,
 	}
 }
 
 /*
-RegisterNewUser Регистрирует нового пользователя генерирует для него пароль
-если произошла ошибка при генирации пароля возврощает ошибку
+RegisterNewUser Регистрирует нового пользователя генерирует для него токен
+если произошла ошибка при генирации токегна возврощает ошибку
 если нет сохроняет его даные в баззу данных
 */
 func (a *Auth) RegisterNewUser(ctx context.Context, user_email string, user_login string, userName string, user_password string) (int64, error) {
@@ -115,7 +118,7 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 		return "", "", fmt.Errorf("%s:%w", op, ErrInvalidCredentials)
 	}
 
-	app, err := a.AppProvider.App(ctx, int(app_id))
+	_, err = a.AppProvider.App(ctx, int(app_id)) //useles
 
 	if err != nil {
 		return "", "", fmt.Errorf("%s:%w", op, err)
@@ -123,29 +126,63 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 
 	log.Info("user logged is seccesful")
 
-	acces_token, err := jwt.NewAccesToken(user, app, a.tokenTTL)
+	acces_token, err := jwt.NewAccesToken(int64(user.ID), app_id, a.AccesToken_Ttl)
 
 	if err != nil {
 		a.log.Error("Failed to generate token", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	//Тут ошиьбка доступа к памяти
-
-	token, err := token.RefreshToken()
-
+	refresh_token, err := jwt.NewRefreshToken(a.RefreshToken_ttl)
 	if err != nil {
+		a.log.Error("Failed to get refresh token", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
-	h := sha256.Sum256([]byte(token))
 
-    var arr []byte
+	err = a.TokenSaver.SaveSession(ctx, user.ID, refresh_token) //добавить appId
 
-	copy(arr[:],h[:32])
+	if err != nil {
+		a.log.Error("Failed to save sassion", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
 
-	hash := hex.EncodeToString(arr)
+	return acces_token, refresh_token, nil
+}
 
-	a.TokenSaver.SaveSession(ctx, int64(user.ID), hash)
+func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64) (string, string, error) {
 
-	return acces_token, "token", nil
+	op := "RefreshTokens.Autch"
+
+	ss, err := a.UserProvider.CheckSesion(ctx, token, userId)
+
+	if err != nil {
+		if errors.Is(err, storage.ErrorTokenExpired) {
+			return "", "", fmt.Errorf("%s:%w", op, err)
+		}
+		a.log.Error("Failed to generate token", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	acces_token, err := jwt.NewAccesToken(int64(ss.UserId), int64(ss.AppId), a.AccesToken_Ttl)
+
+	if err != nil {
+		a.log.Error("Failed to generate token", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	refresh_token, err := jwt.NewRefreshToken(a.RefreshToken_ttl)
+	if err != nil {
+		a.log.Error("Failed to get refresh token", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	err = a.TokenSaver.SaveSession(ctx, ss.UserId, refresh_token) //добавить appId
+
+	if err != nil {
+		a.log.Error("Failed to save sassion", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	return acces_token, refresh_token, nil
+
 }
