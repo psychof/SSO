@@ -3,7 +3,7 @@ package models
 import "time"
 
 type User struct {
-	ID           int
+	ID           int64
 	Email        string
 	Login        string
 	UserName     string
@@ -11,8 +11,8 @@ type User struct {
 }
 
 type Session struct {
-	UserId        int
-	AppId         int
+	UserId        int64
+	AppId         int64
 	Created_at    time.Time
 	Eexpires_at   time.Time
 	Refresh_Token string

@@ -74,7 +74,7 @@ func (s *Storage) User(ctx context.Context, email string) (models.User, error) {
 	return User, nil
 }
 
-func (s *Storage) App(ctx context.Context, appID int) (models.App, error) {
+func (s *Storage) App(ctx context.Context, appID int64) (models.App, error) {
 	const op = "Storage.sqlite.App"
 
 	var App models.App
@@ -96,17 +96,17 @@ func (s *Storage) App(ctx context.Context, appID int) (models.App, error) {
 	return App, nil
 }
 
-func (s *Storage) SaveSession(ctx context.Context, userId int, token string) error {
+func (s *Storage) SaveSession(ctx context.Context, userId int64, app_id int64, refresh_token string) error {
 
 	const op = "Storage.sqlite.SaveSession"
 
-	stmt, err := s.db.Prepare("INSERT INTO refresh_token_sessions(user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+60 days'))")
+	stmt, err := s.db.Prepare("INSERT INTO refresh_token_sessions(user_id, app_id, token_hash, expires_at) VALUES (?, ?, ?, datetime('now', '+60 days'))")
 
 	if err != nil {
 		return fmt.Errorf("%s:%w", op, err)
 	}
 
-	_, err = stmt.ExecContext(ctx, userId, token)
+	_, err = stmt.ExecContext(ctx, userId, app_id, refresh_token)
 
 	if err != nil {
 		return fmt.Errorf("%s:%w", op, err)
@@ -116,22 +116,23 @@ func (s *Storage) SaveSession(ctx context.Context, userId int, token string) err
 
 }
 
-func (s *Storage) CheckSesion(ctx context.Context, token string, userId int64) (models.Session, error) {
+func (s *Storage) CheckSesion(ctx context.Context, token string, user_id int64, app_id int64) (models.Session, error) {
 
-	//добавить больше данных для проверки и сделать нормальну проверку
+	//TODO добавить больше данных для проверки и сделать нормальну проверку
 
 	var ss models.Session
 
 	const op = "Storage.sqlite.CheckSesion"
 
-	stmt, err := s.db.Prepare("DELETE FROM refresh_token_sessions WHERE token_hash = ? AND user_id = ? RETURNING user_id, token_hash, created_at, expires_at") //TODO
+	stmt, err := s.db.Prepare("DELETE FROM refresh_token_sessions WHERE token_hash = ? AND user_id = ? AND app_id = ? RETURNING user_id, token_hash, created_at, expires_at, app_id")
+	fmt.Print(token, user_id, app_id)
 
 	if err != nil {
 		return models.Session{}, fmt.Errorf("%s:%w", op, err)
 	}
-	row := stmt.QueryRowContext(ctx, token, userId)
+	row := stmt.QueryRowContext(ctx, token, user_id, app_id)
 
-	err = row.Scan(&ss.UserId, &ss.Refresh_Token, &ss.Created_at, &ss.Eexpires_at)
+	err = row.Scan(&ss.UserId, &ss.Refresh_Token, &ss.Created_at, &ss.Eexpires_at, &ss.AppId)
 
 	if err != nil {
 		return models.Session{}, fmt.Errorf("%s:%w", op, err)
@@ -139,4 +140,28 @@ func (s *Storage) CheckSesion(ctx context.Context, token string, userId int64) (
 
 	return ss, nil
 
+}
+
+func (s *Storage) SaveApp(ctx context.Context, app_name string, app_secret []byte) (int64, error) {
+	const op = "Storage.Sqlite.SaveApp"
+
+	stmt, err := s.db.Prepare("INSERT INTO apps(name, secret) VALUES (?, ?)")
+
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+
+	res, err := stmt.ExecContext(ctx, app_name, app_secret)
+
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+
+	id, err := res.LastInsertId()
+
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+
+	return id, nil
 }

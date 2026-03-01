@@ -8,25 +8,15 @@ import (
 	"github.com/spf13/viper"
 )
 
-func NewAccesToken(user_id int64, app_id int64, duratiom time.Duration) (string, error) {
-	token := jwt.New(jwt.SigningMethodRS256)
+func NewAccesToken(user_id int64, app_id int64, app_secret []byte, duration time.Duration) (string, error) {
+	token := jwt.New(jwt.SigningMethodHS256)
 
 	claims := token.Claims.(jwt.MapClaims)
 	claims["uid"] = user_id
-	claims["exp"] = time.Now().Add(duratiom).Unix()
+	claims["exp"] = time.Now().Add(duration).Unix()
 	claims["app_id"] = app_id
 
-	pem, err := ReadtEnvFile()
-	if err != nil {
-		return "", err
-	}
-
-	privateKey, err := jwt.ParseRSAPrivateKeyFromPEM(pem)
-	if err != nil {
-		return "", err
-	}
-
-	tokenString, err := token.SignedString(privateKey)
+	tokenString, err := token.SignedString(app_secret)
 	if err != nil {
 		return "", err
 	}
@@ -34,21 +24,13 @@ func NewAccesToken(user_id int64, app_id int64, duratiom time.Duration) (string,
 	return tokenString, nil
 }
 
-func NewRefreshToken(duration time.Duration) (string, error) {
-	token := jwt.New(jwt.SigningMethodPS512)
+func NewRefreshToken(app_secret []byte, duration time.Duration) (string, error) {
+	token := jwt.New(jwt.SigningMethodHS256)
 
-	pem, err := ReadtEnvFile()
-	if err != nil {
-		return "", err
-	}
+	claims := token.Claims.(jwt.MapClaims)
+	claims["exp"] = time.Now().Add(duration).Unix()
 
-	privateKey, err := jwt.ParseRSAPrivateKeyFromPEM(pem)
-
-	if err != nil {
-		return "", err
-	}
-
-	tokenString, err := token.SignedString(privateKey)
+	tokenString, err := token.SignedString(app_secret)
 	if err != nil {
 		return "", err
 	}

@@ -1,7 +1,7 @@
 package models
 
 type App struct {
-	ID     int
+	ID     int64
 	Name   string
-	Secret string // для валидации токена и для подписи
+	Secret []byte // для валидации токена и для подписи
 }

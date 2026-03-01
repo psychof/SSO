@@ -20,6 +20,7 @@ type Auth struct {
 	log              *slog.Logger
 	UserSaver        UserSaver
 	UserProvider     UserProvider
+	AppSaver         AppSaver
 	AppProvider      AppProvider
 	TokenSaver       TokenSaver
 	AccesToken_Ttl   time.Duration
@@ -32,15 +33,19 @@ type UserSaver interface {
 
 type UserProvider interface {
 	User(ctx context.Context, email string) (models.User, error)
-	CheckSesion(ctx context.Context, refreshToken string, userId int64) (models.Session, error)
+	CheckSesion(ctx context.Context, refreshToken string, userId int64, app_id int64) (models.Session, error)
+}
+
+type AppSaver interface {
+	SaveApp(ctx context.Context, app_name string, app_secret []byte) (int64, error)
 }
 
 type AppProvider interface {
-	App(ctx context.Context, appID int) (models.App, error)
+	App(ctx context.Context, appID int64) (models.App, error)
 }
 
 type TokenSaver interface {
-	SaveSession(ctx context.Context, userId int, token_hash string) error
+	SaveSession(ctx context.Context, userId int64, app_id int64, token_hash string) error
 }
 
 var (
@@ -48,11 +53,12 @@ var (
 )
 
 // New Вщзврощает новыое определение Autch service
-func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppProvider AppProvider, TokenSaver TokenSaver, AccesToken_Ttl time.Duration, RefreshToken_ttl time.Duration) *Auth {
+func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppSaver AppSaver, AppProvider AppProvider, TokenSaver TokenSaver, AccesToken_Ttl time.Duration, RefreshToken_ttl time.Duration) *Auth {
 	return &Auth{
 		log:              log,
 		UserSaver:        UserSaver,
 		UserProvider:     UserProvider,
+		AppSaver:         AppSaver,
 		AppProvider:      AppProvider,
 		TokenSaver:       TokenSaver,
 		AccesToken_Ttl:   AccesToken_Ttl,
@@ -118,7 +124,7 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 		return "", "", fmt.Errorf("%s:%w", op, ErrInvalidCredentials)
 	}
 
-	_, err = a.AppProvider.App(ctx, int(app_id)) //useles
+	app, err := a.AppProvider.App(ctx, app_id)
 
 	if err != nil {
 		return "", "", fmt.Errorf("%s:%w", op, err)
@@ -126,20 +132,20 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 
 	log.Info("user logged is seccesful")
 
-	acces_token, err := jwt.NewAccesToken(int64(user.ID), app_id, a.AccesToken_Ttl)
+	acces_token, err := jwt.NewAccesToken(user.ID, app_id, app.Secret, a.AccesToken_Ttl)
 
 	if err != nil {
 		a.log.Error("Failed to generate token", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	refresh_token, err := jwt.NewRefreshToken(a.RefreshToken_ttl)
+	refresh_token, err := jwt.NewRefreshToken(app.Secret, a.RefreshToken_ttl)
 	if err != nil {
 		a.log.Error("Failed to get refresh token", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	err = a.TokenSaver.SaveSession(ctx, user.ID, refresh_token) //добавить appId
+	err = a.TokenSaver.SaveSession(ctx, user.ID, app.ID, refresh_token)
 
 	if err != nil {
 		a.log.Error("Failed to save sassion", sl.Err(err))
@@ -149,11 +155,29 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 	return acces_token, refresh_token, nil
 }
 
-func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64) (string, string, error) {
+//todo сделать чтобы app не повторялись
+
+func (a *Auth) RegisterApp(ctx context.Context, app_name string, app_secret []byte) (int64, error) {
+	const op = "Services.RegisterApp"
+
+	log := a.log.With(slog.String("op", op), slog.String("AppName", app_name))
+	log.Info("Login new user")
+
+	id, err := a.AppSaver.SaveApp(ctx, app_name, app_secret)
+
+	if err != nil {
+		log.Error("Error registre app")
+		return 0, fmt.Errorf("%s:%w", op, err)
+	}
+
+	return id, nil
+}
+
+func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64, appId int64) (string, string, error) {
 
 	op := "RefreshTokens.Autch"
 
-	ss, err := a.UserProvider.CheckSesion(ctx, token, userId)
+	ss, err := a.UserProvider.CheckSesion(ctx, token, userId, appId)
 
 	if err != nil {
 		if errors.Is(err, storage.ErrorTokenExpired) {
@@ -163,20 +187,27 @@ func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64) (s
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	acces_token, err := jwt.NewAccesToken(int64(ss.UserId), int64(ss.AppId), a.AccesToken_Ttl)
+	app, err := a.AppProvider.App(ctx, ss.AppId)
+
+	if err != nil {
+		a.log.Error("Failed to get app", sl.Err(err))
+		return "", "", fmt.Errorf("%s:%w", op, err)
+	}
+
+	acces_token, err := jwt.NewAccesToken(ss.UserId, app.ID, app.Secret, a.AccesToken_Ttl)
 
 	if err != nil {
 		a.log.Error("Failed to generate token", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	refresh_token, err := jwt.NewRefreshToken(a.RefreshToken_ttl)
+	refresh_token, err := jwt.NewRefreshToken(app.Secret, a.RefreshToken_ttl)
 	if err != nil {
 		a.log.Error("Failed to get refresh token", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	err = a.TokenSaver.SaveSession(ctx, ss.UserId, refresh_token) //добавить appId
+	err = a.TokenSaver.SaveSession(ctx, ss.UserId, app.ID, refresh_token)
 
 	if err != nil {
 		a.log.Error("Failed to save sassion", sl.Err(err))
@@ -186,3 +217,5 @@ func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64) (s
 	return acces_token, refresh_token, nil
 
 }
+
+// в бд хранится открытый ключ каждого срвиса подключенрного к ссо а на стороне сервиса хранится закрытая версия

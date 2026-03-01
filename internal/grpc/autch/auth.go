@@ -26,7 +26,8 @@ type serverApi struct {
 type Auth interface {
 	LoginUser(ctx context.Context, email string, password string, app_id int64) (string, string, error)
 	RegisterNewUser(ctx context.Context, user_email string, user_login string, user_name string, user_password string) (int64, error)
-	RefreshTokens(ctx context.Context, refresh_token string, userId int64) (string, string, error)
+	RefreshTokens(ctx context.Context, refresh_token string, user_id int64, app_id int64) (string, string, error)
+	RegisterApp(ctx context.Context, app_name string, app_secret []byte) (int64, error)
 }
 
 // Регистрация обработчика для сервера
@@ -72,11 +73,13 @@ func (s *serverApi) Register(ctx context.Context, req *ssov1.RegisterRequest) (*
 
 func (s *serverApi) RefreshToken(ctx context.Context, req *ssov1.RefreshTokenRequest) (*ssov1.RefreshTokenResponse, error) {
 
-	accesToken, refreshToken, err := s.auth.RefreshTokens(ctx, req.RefreshToken, req.UserId)
+	accesToken, refreshToken, err := s.auth.RefreshTokens(ctx, req.GetRefreshToken(), req.GetUserId(), req.GetAppId())
+
+	fmt.Print(req.GetRefreshToken(), req.GetUserId(), req.GetAppId())
 
 	if err != nil {
 		if errors.Is(err, storage.ErrorTokenExpired) {
-			// logOu()
+			// logOut()
 			return nil, fmt.Errorf("TOKEN_EXPIRED")
 		}
 		return nil, fmt.Errorf("INVALID_REFRESH_SESSION")
@@ -85,8 +88,19 @@ func (s *serverApi) RefreshToken(ctx context.Context, req *ssov1.RefreshTokenReq
 	return &ssov1.RefreshTokenResponse{RefreshToken: refreshToken, AccesToken: accesToken}, nil
 }
 
+func (s *serverApi) RegisterApp(ctx context.Context, req *ssov1.RegistereAppRequest) (*ssov1.RegisterAppResponse, error) { // сделать доступ только одминистраторам и тд
+
+	app_id, err := s.auth.RegisterApp(ctx, req.GetName(), req.GetSecret())
+	if err != nil {
+		return nil, fmt.Errorf("Error register app")
+	}
+
+	return &ssov1.RegisterAppResponse{AppId: app_id}, nil
+}
+
 //log out
 
+// todo
 func (s *serverApi) ValidateLogin(ctx context.Context, req *ssov1.LoginRequest) error {
 
 	return nil
