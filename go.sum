@@ -40,10 +40,10 @@ github.com/pelletier/go-toml/v2 v2.2.4 h1:mye9XuhQ6gvn5h28+VilKrrPoQVanw5PMw/TB0
 github.com/pelletier/go-toml/v2 v2.2.4/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 h1:Jamvg5psRIccs7FGNTlIRMkT8wgtp5eCXdBlqhYGL6U=
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/psychof/protos v0.0.0-20260301123919-7e00e3a3430b h1:XWWSeqwaNvMJEG9zn5zleldl3tDj8LbjJlepXK8kCPs=
-github.com/psychof/protos v0.0.0-20260301123919-7e00e3a3430b/go.mod h1:14KN+8o7ls+qW85rEoBOvQVE8gPE47Ln2Hg9q9grgA8=
-github.com/psychof/protos v0.0.0-20260301144918-8c6f6cff6285 h1:KacAW/ZRAlZLiUHx55IXa7HXLmh6HtSH3UPTWDcGwN0=
-github.com/psychof/protos v0.0.0-20260301144918-8c6f6cff6285/go.mod h1:14KN+8o7ls+qW85rEoBOvQVE8gPE47Ln2Hg9q9grgA8=
+github.com/psychof/protos v0.0.0-20260316175258-e11af1af823c h1:Nst8gwUOGBAY+XG7LIdSjAOAdn7OtO+rCVK8LmHhhXU=
+github.com/psychof/protos v0.0.0-20260316175258-e11af1af823c/go.mod h1:14KN+8o7ls+qW85rEoBOvQVE8gPE47Ln2Hg9q9grgA8=
+github.com/psychof/protos v0.0.0-20260316180925-f7ddd15129d7 h1:biExHJIo7Yd2JeX4Aa18Nvo0W7f4DTYI7cPWKR8GskU=
+github.com/psychof/protos v0.0.0-20260316180925-f7ddd15129d7/go.mod h1:14KN+8o7ls+qW85rEoBOvQVE8gPE47Ln2Hg9q9grgA8=
 github.com/rogpeppe/go-internal v1.9.0 h1:73kH8U+JUqXU8lRuOHeVHaa/SZPifC7BkcraZVejAe8=
 github.com/rogpeppe/go-internal v1.9.0/go.mod h1:WtVeX8xhTBvf0smdhujwtBcq4Qrzq/fJaraNFVN+nFs=
 github.com/sagikazarmark/locafero v0.11.0 h1:1iurJgmM9G3PA/I+wWYIOw/5SyBtxapeHDcg+AAIFXc=

@@ -1,7 +1,7 @@
-CREATE TABLE IF NOT EXISTS refresh_token_sessions (
+CREATE TABLE IF NOT EXISTS sessions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
-    token_hash TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
     app_id INTEGER NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL DEFAULT (DATETIME('now', '+60 days')),

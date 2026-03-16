@@ -22,7 +22,7 @@ type Auth struct {
 	UserProvider     UserProvider
 	AppSaver         AppSaver
 	AppProvider      AppProvider
-	TokenSaver       TokenSaver
+	SassionSaver     SassionSaver
 	AccesToken_Ttl   time.Duration
 	RefreshToken_ttl time.Duration
 }
@@ -34,6 +34,7 @@ type UserSaver interface {
 type UserProvider interface {
 	User(ctx context.Context, email string) (models.User, error)
 	CheckSesion(ctx context.Context, refreshToken string, userId int64, app_id int64) (models.Session, error)
+	LogOutUser(ctx context.Context, refreshToken string) (bool, error)
 }
 
 type AppSaver interface {
@@ -44,7 +45,7 @@ type AppProvider interface {
 	App(ctx context.Context, appID int64) (models.App, error)
 }
 
-type TokenSaver interface {
+type SassionSaver interface {
 	SaveSession(ctx context.Context, userId int64, app_id int64, token_hash string) error
 }
 
@@ -53,14 +54,14 @@ var (
 )
 
 // New Вщзврощает новыое определение Autch service
-func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppSaver AppSaver, AppProvider AppProvider, TokenSaver TokenSaver, AccesToken_Ttl time.Duration, RefreshToken_ttl time.Duration) *Auth {
+func New(log *slog.Logger, UserSaver UserSaver, UserProvider UserProvider, AppSaver AppSaver, AppProvider AppProvider, SassionSave SassionSaver, AccesToken_Ttl time.Duration, RefreshToken_ttl time.Duration) *Auth {
 	return &Auth{
 		log:              log,
 		UserSaver:        UserSaver,
 		UserProvider:     UserProvider,
 		AppSaver:         AppSaver,
 		AppProvider:      AppProvider,
-		TokenSaver:       TokenSaver,
+		SassionSaver:     SassionSave,
 		AccesToken_Ttl:   AccesToken_Ttl,
 		RefreshToken_ttl: RefreshToken_ttl,
 	}
@@ -127,6 +128,7 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 	app, err := a.AppProvider.App(ctx, app_id)
 
 	if err != nil {
+		a.log.Info("InvalidCredentials", sl.Err(err))
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
@@ -145,7 +147,7 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	err = a.TokenSaver.SaveSession(ctx, user.ID, app.ID, refresh_token)
+	err = a.SassionSaver.SaveSession(ctx, user.ID, app.ID, refresh_token)
 
 	if err != nil {
 		a.log.Error("Failed to save sassion", sl.Err(err))
@@ -154,8 +156,6 @@ func (a *Auth) LoginUser(ctx context.Context, email string, password string, app
 
 	return acces_token, refresh_token, nil
 }
-
-//todo сделать чтобы app не повторялись
 
 func (a *Auth) RegisterApp(ctx context.Context, app_name string, app_secret []byte) (int64, error) {
 	const op = "Services.RegisterApp"
@@ -207,7 +207,7 @@ func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64, ap
 		return "", "", fmt.Errorf("%s:%w", op, err)
 	}
 
-	err = a.TokenSaver.SaveSession(ctx, ss.UserId, app.ID, refresh_token)
+	err = a.SassionSaver.SaveSession(ctx, ss.UserId, app.ID, refresh_token)
 
 	if err != nil {
 		a.log.Error("Failed to save sassion", sl.Err(err))
@@ -215,6 +215,25 @@ func (a *Auth) RefreshTokens(ctx context.Context, token string, userId int64, ap
 	}
 
 	return acces_token, refresh_token, nil
+
+}
+
+func (a *Auth) LogoutUser(ctx context.Context, refresh_token string) (bool, error) {
+	const op = "Services.Logout"
+	log := a.log.With(slog.String("op", op))
+	log.Info("User logout")
+
+	ok, err := a.UserProvider.LogOutUser(ctx, refresh_token)
+	if err != nil {
+		log.Error("Error logout user", sl.Err(err))
+		return false, fmt.Errorf("%s:%w", op, err)
+	}
+
+	if !ok {
+		return false, fmt.Errorf("%s:%w", op, "User not found or already logged out")
+	}
+
+	return ok, err
 
 }
 

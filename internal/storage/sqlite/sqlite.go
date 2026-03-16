@@ -100,14 +100,12 @@ func (s *Storage) SaveSession(ctx context.Context, userId int64, app_id int64, r
 
 	const op = "Storage.sqlite.SaveSession"
 
-	stmt, err := s.db.Prepare("INSERT INTO refresh_token_sessions(user_id, app_id, token_hash, expires_at) VALUES (?, ?, ?, datetime('now', '+60 days'))")
+	stmt, err := s.db.Prepare("INSERT INTO sessions(user_id, app_id, refresh_token, expires_at) VALUES (?, ?, ?, datetime('now', '+60 days'))")
 
 	if err != nil {
 		return fmt.Errorf("%s:%w", op, err)
 	}
-
 	_, err = stmt.ExecContext(ctx, userId, app_id, refresh_token)
-
 	if err != nil {
 		return fmt.Errorf("%s:%w", op, err)
 	}
@@ -124,8 +122,7 @@ func (s *Storage) CheckSesion(ctx context.Context, token string, user_id int64, 
 
 	const op = "Storage.sqlite.CheckSesion"
 
-	stmt, err := s.db.Prepare("DELETE FROM refresh_token_sessions WHERE token_hash = ? AND user_id = ? AND app_id = ? RETURNING user_id, token_hash, created_at, expires_at, app_id")
-	fmt.Print(token, user_id, app_id)
+	stmt, err := s.db.Prepare("DELETE FROM sessions WHERE refresh_token = ? AND user_id = ? AND app_id = ? RETURNING user_id, refresh_token, created_at, expires_at, app_id")
 
 	if err != nil {
 		return models.Session{}, fmt.Errorf("%s:%w", op, err)
@@ -164,4 +161,24 @@ func (s *Storage) SaveApp(ctx context.Context, app_name string, app_secret []byt
 	}
 
 	return id, nil
+}
+
+func (s *Storage) LogOutUser(ctx context.Context, refresh_token string) (bool, error) {
+	const op = "Storage.Sqlite.LogOutUser"
+
+	stmt, err := s.db.Exec("DELETE FROM sessions WHERE refresh_token = ?", refresh_token)
+
+	if err != nil {
+		return false, fmt.Errorf("%s:%w", op, err)
+	}
+
+	rows, err := stmt.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if rows == 0 {
+		return false, nil
+	}
+
+	return true, nil
 }

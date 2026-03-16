@@ -28,6 +28,7 @@ type Auth interface {
 	RegisterNewUser(ctx context.Context, user_email string, user_login string, user_name string, user_password string) (int64, error)
 	RefreshTokens(ctx context.Context, refresh_token string, user_id int64, app_id int64) (string, string, error)
 	RegisterApp(ctx context.Context, app_name string, app_secret []byte) (int64, error)
+	LogoutUser(ctx context.Context, refresh_token string) (bool, error)
 }
 
 // Регистрация обработчика для сервера
@@ -88,7 +89,7 @@ func (s *serverApi) RefreshToken(ctx context.Context, req *ssov1.RefreshTokenReq
 	return &ssov1.RefreshTokenResponse{RefreshToken: refreshToken, AccesToken: accesToken}, nil
 }
 
-func (s *serverApi) RegisterApp(ctx context.Context, req *ssov1.RegistereAppRequest) (*ssov1.RegisterAppResponse, error) { // сделать доступ только одминистраторам и тд
+func (s *serverApi) RegisterApp(ctx context.Context, req *ssov1.RegistereAppRequest) (*ssov1.RegisterAppResponse, error) { // сделать доступ только администраторам и тд
 
 	app_id, err := s.auth.RegisterApp(ctx, req.GetName(), req.GetSecret())
 	if err != nil {
@@ -99,6 +100,14 @@ func (s *serverApi) RegisterApp(ctx context.Context, req *ssov1.RegistereAppRequ
 }
 
 //log out
+
+func (s *serverApi) Logout(ctx context.Context, req *ssov1.LogoutRequest) (*ssov1.LogoutResponse, error) {
+	ok, err := s.auth.LogoutUser(ctx, req.GetRefreshToken())
+	if err != nil {
+		return nil, fmt.Errorf("Error logout user")
+	}
+	return &ssov1.LogoutResponse{Ok: ok}, nil
+}
 
 // todo
 func (s *serverApi) ValidateLogin(ctx context.Context, req *ssov1.LoginRequest) error {

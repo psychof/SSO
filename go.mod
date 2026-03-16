@@ -8,13 +8,14 @@ require (
 	github.com/golang-migrate/migrate/v4 v4.19.1
 	github.com/ilyakaznacheev/cleanenv v1.5.0
 	github.com/mattn/go-sqlite3 v1.14.33
-	github.com/psychof/protos v0.0.0-20260301144918-8c6f6cff6285
 	github.com/spf13/viper v1.21.0
 	github.com/stretchr/testify v1.11.1
 	gitlab.com/greyxor/slogor v1.6.6
 	golang.org/x/crypto v0.47.0
 	google.golang.org/grpc v1.78.0
 )
+
+require github.com/psychof/protos v0.0.0-20260316180925-f7ddd15129d7
 
 require (
 	github.com/BurntSushi/toml v1.2.1 // indirect
